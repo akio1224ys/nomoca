@@ -104,7 +104,11 @@ http://localhost:3000 で確認。`.env.local` が無いとデモモード（デ
 - [x] GitHub リポジトリ作成（ユーザー作成済み: https://github.com/akio1224ys/nomoca 、公開リポジトリ）・`git init`・初回コミット
   - コミットの作者は `akio1224ys <akio1224ys@users.noreply.github.com>`（メールアドレスを公開しないため）
 - [x] GitHub への push（GitHub CLI `gh` を Homebrew で導入し、akio1224ys でログイン済み。以後は `git push` だけでOK）
-- [ ] **Vercel と連携してデプロイ（ここから再開）**（環境変数 `NEXT_PUBLIC_FIREBASE_*` を Vercel にも設定）
+- [x] Vercel と連携してデプロイ（環境変数 `NEXT_PUBLIC_FIREBASE_*` を Vercel にも設定）
+  - 公開URL: **https://nomoca.vercel.app** （Vercel チーム「aki」Hobby プラン、プロジェクト名 nomoca）
+  - GitHub の main に push すると自動で再公開される。Vercel の GitHub アプリは nomoca リポジトリのみ許可
+  - 公開版で Firebase に接続できていることを確認済み
+- [ ] **デザインの修正（ここから再開）**: ユーザーが公開後にやりたいと言っている。内容はまだ聞いていない
 - [ ] 広告（Google AdSense）: 公開後に対応
   - `*.vercel.app` では審査に通りにくいため、独自ドメインが必要になる可能性が高い
   - プライバシーポリシーのページが必要
