@@ -1,6 +1,6 @@
 # nomoca（ノモカ）開発の引き継ぎ
 
-最終更新: 2026-10-02
+最終更新: 2026-10-03
 
 プロジェクトの場所: `~/Documents/Claude/nomoca`（このフォルダ直下がアプリ本体）
 
@@ -103,8 +103,8 @@ http://localhost:3000 で確認。`.env.local` が無いとデモモード（デ
 - [x] 2つのブラウザでのリアルタイム同期をユーザーと確認済み（テスト用の飲み会 `YG_VTLSi`「接続テスト」が Firebase に残っている）
 - [x] GitHub リポジトリ作成（ユーザー作成済み: https://github.com/akio1224ys/nomoca 、公開リポジトリ）・`git init`・初回コミット
   - コミットの作者は `akio1224ys <akio1224ys@users.noreply.github.com>`（メールアドレスを公開しないため）
-- [ ] **GitHub への push（ここから再開）**
-- [ ] Vercel と連携してデプロイ（環境変数 `NEXT_PUBLIC_FIREBASE_*` を Vercel にも設定）
+- [x] GitHub への push（GitHub CLI `gh` を Homebrew で導入し、akio1224ys でログイン済み。以後は `git push` だけでOK）
+- [ ] **Vercel と連携してデプロイ（ここから再開）**（環境変数 `NEXT_PUBLIC_FIREBASE_*` を Vercel にも設定）
 - [ ] 広告（Google AdSense）: 公開後に対応
   - `*.vercel.app` では審査に通りにくいため、独自ドメインが必要になる可能性が高い
   - プライバシーポリシーのページが必要
