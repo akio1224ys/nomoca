@@ -8,6 +8,7 @@ import {
   Crown,
   GlassWater,
   LoaderCircle,
+  RotateCw,
   ScrollText,
   SearchCheck,
   SendHorizontal,
@@ -24,6 +25,7 @@ import {
   claimNickname,
   renameParticipant,
   removeParticipant,
+  STALLED_AFTER_MS,
   type Drink,
   type Session,
   type SessionMode,
@@ -89,12 +91,7 @@ export function SessionView({ sessionId }: { sessionId: string }) {
   const history = useMemo(() => buildKindHistory(drinks), [drinks]);
 
   if (state.status === "loading" || nickname === undefined) {
-    return (
-      <main role="status" className="flex flex-1 flex-col items-center justify-center gap-3 text-on-surface-variant">
-        <LoaderCircle className="size-8 animate-spin text-primary" aria-hidden />
-        <p className="body-medium">読み込み中…</p>
-      </main>
-    );
+    return <LoadingScreen />;
   }
 
   if (!session) {
@@ -232,6 +229,32 @@ export function SessionView({ sessionId }: { sessionId: string }) {
         />
       )}
     </>
+  );
+}
+
+/** 読み込み中の画面。長引いたら、つなぎ直していることの説明と再読み込みボタンを出す */
+function LoadingScreen() {
+  const [stalled, setStalled] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => setStalled(true), STALLED_AFTER_MS);
+    return () => clearTimeout(t);
+  }, []);
+
+  return (
+    <main className="flex flex-1 flex-col items-center justify-center gap-4 px-4 text-center text-on-surface-variant">
+      <div role="status" className="flex flex-col items-center gap-3">
+        <LoaderCircle className="size-8 animate-spin text-primary" aria-hidden />
+        <p className="body-medium">
+          {stalled ? "時間がかかっています。自動でつなぎ直しています…" : "読み込み中…"}
+        </p>
+      </div>
+      {stalled && (
+        <Button variant="tonal" icon={RotateCw} onClick={() => window.location.reload()}>
+          再読み込み
+        </Button>
+      )}
+    </main>
   );
 }
 

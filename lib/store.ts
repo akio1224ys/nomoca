@@ -1,4 +1,4 @@
-import { ref, set, push, remove, update, onValue } from "firebase/database";
+import { ref, set, push, remove, update, onValue, goOffline, goOnline } from "firebase/database";
 import { nanoid } from "nanoid";
 import { getDb, isFirebaseConfigured } from "@/lib/firebase";
 
@@ -200,15 +200,44 @@ export async function removeDrink(sessionId: string, drinkId: string) {
   }
 }
 
+/** 読み込みがこの時間進まなければ、接続が止まったとみなす */
+export const STALLED_AFTER_MS = 4000;
+
+/**
+ * Firebase への接続はまれに止まったままになるので、最初のデータが届くまで自動でつなぎ直す。
+ * 通信が遅いだけの人の接続を切り続けないよう、間隔は 4秒 → 8秒 → 16秒 → 30秒 と延ばす。
+ * 戻り値の関数を呼ぶとやめる
+ */
+function reconnectUntilStopped() {
+  let delay = STALLED_AFTER_MS;
+  let timer: ReturnType<typeof setTimeout>;
+  const schedule = () => {
+    timer = setTimeout(() => {
+      goOffline(getDb());
+      goOnline(getDb());
+      delay = Math.min(delay * 2, 30000);
+      schedule();
+    }, delay);
+  };
+  schedule();
+  return () => clearTimeout(timer);
+}
+
 /** セッションの変更を購読する。戻り値の関数を呼ぶと購読をやめる */
 export function subscribeSession(
   sessionId: string,
   onChange: (session: Session | null) => void,
 ): () => void {
   if (isFirebaseConfigured) {
-    return onValue(ref(getDb(), `sessions/${sessionId}`), (snap) => {
+    const stopReconnecting = reconnectUntilStopped();
+    const unsubscribe = onValue(ref(getDb(), `sessions/${sessionId}`), (snap) => {
+      stopReconnecting();
       onChange(toSession(snap.val()));
     });
+    return () => {
+      stopReconnecting();
+      unsubscribe();
+    };
   }
 
   const emit = () => onChange(toSession(demoRead(sessionId)));
