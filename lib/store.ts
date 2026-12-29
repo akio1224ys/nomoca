@@ -9,10 +9,14 @@ export type Drink = {
   timestamp: number;
 };
 
+/** 何を数える飲み会か。kinds: 種類（被りは数えない） / cups: 杯数（1杯ずつすべて数える） */
+export type SessionMode = "kinds" | "cups";
+
 export type Session = {
   name: string;
   createdAt: number;
-  /** みんなで目指す種類の数（未設定なら null） */
+  mode: SessionMode;
+  /** みんなで目指す種類の数・杯数（未設定なら null） */
   goal: number | null;
   drinks: Drink[];
   /** 名前を変更された人: 旧名 → 新名（本人の端末を新しい名前に切り替えるため） */
@@ -24,6 +28,8 @@ export type Session = {
 type RawSession = {
   name: string;
   createdAt: number;
+  /** 杯数モードを追加する前の飲み会には無い（種類モードとして扱う） */
+  mode?: SessionMode;
   goal?: number;
   drinks?: Record<string, Omit<Drink, "id">>;
   renamed?: Record<string, string>;
@@ -48,7 +54,15 @@ function toSession(raw: RawSession | null): Session | null {
     Object.entries(raw.renamed ?? {}).map(([k, v]) => [fromNameKey(k), v]),
   );
   const removed = new Set(Object.keys(raw.removed ?? {}).map(fromNameKey));
-  return { name: raw.name, createdAt: raw.createdAt, goal: raw.goal ?? null, drinks, renamed, removed };
+  return {
+    name: raw.name,
+    createdAt: raw.createdAt,
+    mode: raw.mode === "cups" ? "cups" : "kinds",
+    goal: raw.goal ?? null,
+    drinks,
+    renamed,
+    removed,
+  };
 }
 
 // ---- デモモード（Firebase 未設定時）: localStorage に保存し、別タブへは storage イベントで反映 ----
@@ -101,9 +115,9 @@ function demoWrite(sessionId: string, data: RawSession | null) {
 
 // ---- 公開 API ----
 
-export async function createSession(sessionName: string, goal: number) {
+export async function createSession(sessionName: string, goal: number, mode: SessionMode) {
   const sessionId = nanoid(8);
-  const data = { name: sessionName, createdAt: Date.now(), goal };
+  const data = { name: sessionName, createdAt: Date.now(), mode, goal };
   if (isFirebaseConfigured) {
     await set(ref(getDb(), `sessions/${sessionId}`), data);
   } else {
@@ -112,7 +126,7 @@ export async function createSession(sessionName: string, goal: number) {
   return sessionId;
 }
 
-/** 飲んだお酒を記録し、その記録の ID を返す（取り消しに使う） */
+/** 飲んだお酒を記録し、その記録の ID を返す（取り消しに使う）。杯数モードでは名前の入力は任意で、未入力なら drinkName は空文字 */
 export async function addDrink(sessionId: string, nickname: string, drinkName: string) {
   const drink = { nickname, drinkName, timestamp: Date.now() };
   if (isFirebaseConfigured) {

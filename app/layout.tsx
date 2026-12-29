@@ -18,8 +18,8 @@ const notoSansJp = Noto_Sans_JP({
 });
 
 export const metadata: Metadata = {
-  title: "nomoca（ノモカ）- 飲んだ種類ランキング",
-  description: "飲み会で飲んだお酒の種類を記録して、みんなで目標の種類数をめざそう！リアルタイムでランキング表示",
+  title: "nomoca（ノモカ）- 飲んだ種類・杯数ランキング",
+  description: "飲み会で飲んだお酒の種類や杯数を記録して、みんなで目標をめざそう！リアルタイムでランキング表示",
 };
 
 export const viewport: Viewport = {

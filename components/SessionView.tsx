@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
-  ArrowLeftRight,
   CircleAlert,
   Crown,
   GlassWater,
@@ -27,12 +26,15 @@ import {
   removeParticipant,
   type Drink,
   type Session,
+  type SessionMode,
 } from "@/lib/store";
-import { buildRanking, buildKindHistory, normalizeDrinkName, type KindHistoryEntry } from "@/lib/ranking";
+import { buildCupRanking, buildRanking, buildKindHistory, normalizeDrinkName, type KindHistoryEntry } from "@/lib/ranking";
 import { useLocalStorage } from "@/lib/useLocalStorage";
+import { CupForm, CupHistory } from "@/components/CupMode";
 import { DemoBanner } from "@/components/DemoBanner";
 import { NicknameForm } from "@/components/NicknameForm";
 import { EmptyState, Ranking } from "@/components/Ranking";
+import { RecorderHeader } from "@/components/RecorderHeader";
 import { ShareButton } from "@/components/ShareButton";
 import { TeamGoal } from "@/components/TeamGoal";
 import { KindHistory } from "@/components/KindHistory";
@@ -79,7 +81,11 @@ export function SessionView({ sessionId }: { sessionId: string }) {
     () => (state.status === "ready" ? (state.session?.drinks ?? []) : []),
     [state],
   );
-  const ranking = useMemo(() => buildRanking(drinks), [drinks]);
+  const mode = session?.mode ?? "kinds";
+  const ranking = useMemo(
+    () => (mode === "cups" ? buildCupRanking(drinks) : buildRanking(drinks)),
+    [drinks, mode],
+  );
   const history = useMemo(() => buildKindHistory(drinks), [drinks]);
 
   if (state.status === "loading" || nickname === undefined) {
@@ -137,7 +143,11 @@ export function SessionView({ sessionId }: { sessionId: string }) {
         }
         title={session.name}
         trailing={
-          <ShareButton sessionName={session.name} onCopied={() => setSnackbar({ message: "URLをコピーしました" })} />
+          <ShareButton
+            sessionName={session.name}
+            mode={mode}
+            onCopied={() => setSnackbar({ message: "URLをコピーしました" })}
+          />
         }
       />
 
@@ -146,9 +156,20 @@ export function SessionView({ sessionId }: { sessionId: string }) {
           参加者 {participants.length}人 ・ 合計 {drinks.length}杯
         </p>
         <DemoBanner />
-        <TeamGoal sessionId={sessionId} goal={session.goal} count={history.length} />
+        <TeamGoal sessionId={sessionId} mode={mode} goal={session.goal} count={mode === "cups" ? drinks.length : history.length} />
 
-        {nickname ? (
+        {!nickname ? (
+          <NicknameForm defaultValue={lastNickname ?? ""} participants={participants} onSubmit={handleJoin} />
+        ) : mode === "cups" ? (
+          <CupForm
+            sessionId={sessionId}
+            nickname={nickname}
+            cups={myDrinks.length}
+            knownNames={history.filter((k) => k.key).map((k) => k.name)}
+            onChangeNickname={() => setNickname(null)}
+            onAdded={(message, undoId) => setSnackbar({ message, undoId })}
+          />
+        ) : (
           <DrinkForm
             sessionId={sessionId}
             nickname={nickname}
@@ -157,8 +178,6 @@ export function SessionView({ sessionId }: { sessionId: string }) {
             onChangeNickname={() => setNickname(null)}
             onAdded={(message, undoId) => setSnackbar({ message, undoId })}
           />
-        ) : (
-          <NicknameForm defaultValue={lastNickname ?? ""} participants={participants} onSubmit={handleJoin} />
         )}
 
         <Card variant="outlined" className="overflow-hidden">
@@ -174,21 +193,28 @@ export function SessionView({ sessionId }: { sessionId: string }) {
           <div role="tabpanel" className="p-4">
             {tab === "ranking" && (
               <Ranking
+                mode={mode}
                 ranking={ranking}
                 me={nickname}
                 onRename={(oldName, newName) => renameParticipant(sessionId, oldName, newName, drinks)}
                 onRemove={(name) => removeParticipant(sessionId, name, drinks)}
               />
             )}
-            {tab === "history" && <KindHistory history={history} me={nickname} />}
+            {tab === "history" &&
+              (mode === "cups" ? (
+                <CupHistory drinks={drinks} me={nickname} />
+              ) : (
+                <KindHistory history={history} me={nickname} />
+              ))}
             {tab === "mine" && (
               <MyDrinks
+                mode={mode}
                 nickname={nickname}
                 drinks={myDrinks}
                 history={history}
                 onRemove={async (d) => {
                   await removeDrink(sessionId, d.id);
-                  setSnackbar({ message: `「${d.drinkName}」を取り消しました` });
+                  setSnackbar({ message: mode === "cups" ? "1杯取り消しました" : `「${d.drinkName}」を取り消しました` });
                 }}
               />
             )}
@@ -252,20 +278,7 @@ function DrinkForm({
 
   return (
     <Card variant="outlined" className="p-5" aria-labelledby="drink-form-heading">
-      <div className="flex items-center gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary title-medium text-on-primary">
-          {[...nickname][0]}
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 id="drink-form-heading" className="truncate title-medium">
-            {nickname} さん
-          </h2>
-          <p className="body-small text-on-surface-variant">として記録中</p>
-        </div>
-        <Button variant="text" icon={ArrowLeftRight} onClick={onChangeNickname}>
-          切り替え
-        </Button>
-      </div>
+      <RecorderHeader id="drink-form-heading" nickname={nickname} onChangeNickname={onChangeNickname} />
 
       <form onSubmit={handleSubmit} className="mt-4">
         <TextField
@@ -347,11 +360,13 @@ function DrinkCheck({
 }
 
 function MyDrinks({
+  mode,
   nickname,
   drinks,
   history,
   onRemove,
 }: {
+  mode: SessionMode;
   nickname: string | null;
   drinks: Drink[];
   history: KindHistoryEntry[];
@@ -362,14 +377,19 @@ function MyDrinks({
   if (!nickname) return <EmptyState icon={UserRound} text="参加すると、自分の記録がここに表示されます" />;
   if (drinks.length === 0) return <EmptyState icon={GlassWater} text="まだ記録がありません" />;
 
+  // 杯数モードには「一番乗り」がないので、常に空にする
   const firsts = new Set(
-    history.filter((k) => k.drinkers[0].nickname === nickname).map((k) => k.key),
+    mode === "cups" ? [] : history.filter((k) => k.drinkers[0].nickname === nickname).map((k) => k.key),
   );
+  const labelOf = (d: Drink) =>
+    mode === "cups"
+      ? `${drinks.findIndex((x) => x.id === d.id) + 1}杯目${d.drinkName && `：${d.drinkName}`}`
+      : d.drinkName;
 
   return (
     <>
       <p className="px-1 body-small text-on-surface-variant">
-        {drinks.length}杯 ・ 一番乗り {firsts.size}種類
+        {drinks.length}杯{mode === "kinds" && ` ・ 一番乗り ${firsts.size}種類`}
       </p>
       <ul className="mt-2 divide-y divide-outline-variant">
         {[...drinks].reverse().map((d) => (
@@ -379,11 +399,11 @@ function MyDrinks({
             ) : (
               <GlassWater className="size-5 shrink-0 text-on-surface-variant" aria-hidden />
             )}
-            <span className="min-w-0 flex-1 break-words body-large">{d.drinkName}</span>
+            <span className="min-w-0 flex-1 break-words body-large">{labelOf(d)}</span>
             <span className="shrink-0 label-medium text-on-surface-variant">
               {new Date(d.timestamp).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })}
             </span>
-            <IconButton icon={Trash2} label={`${d.drinkName}を取り消す`} onClick={() => setRemoving(d)} />
+            <IconButton icon={Trash2} label={`${labelOf(d)}を取り消す`} onClick={() => setRemoving(d)} />
           </li>
         ))}
       </ul>
@@ -410,7 +430,7 @@ function MyDrinks({
           </>
         }
       >
-        「{removing?.drinkName}」の記録を取り消します。
+        「{removing && labelOf(removing)}」の記録を取り消します。
       </Dialog>
     </>
   );

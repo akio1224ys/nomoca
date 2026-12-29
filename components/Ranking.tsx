@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { Crown, EllipsisVertical, Trash2, UserPen, Wine } from "lucide-react";
 import type { RankingEntry } from "@/lib/ranking";
+import type { SessionMode } from "@/lib/store";
+import { UNIT } from "@/components/TeamGoal";
 import { Button, Chip, Dialog, IconButton, TextField } from "@/components/ui/m3";
 
 const TOP_COLORS = [
@@ -12,11 +14,13 @@ const TOP_COLORS = [
 ];
 
 export function Ranking({
+  mode,
   ranking,
   me,
   onRename,
   onRemove,
 }: {
+  mode: SessionMode;
   ranking: RankingEntry[];
   me: string | null;
   onRename: (oldName: string, newName: string) => Promise<void>;
@@ -33,7 +37,9 @@ export function Ranking({
   return (
     <>
       <p className="px-1 body-small text-on-surface-variant">
-        一番乗りした種類の数で順位が決まります。先に飲んだ人がいる種類は数えません。
+        {mode === "cups"
+          ? "飲んだ杯数で順位が決まります。"
+          : "一番乗りした種類の数で順位が決まります。先に飲んだ人がいる種類は数えません。"}
       </p>
       <ol className="mt-3 space-y-3">
         {ranking.map((entry) => {
@@ -61,14 +67,14 @@ export function Ranking({
                     {isMe && <span className="ml-1 label-medium text-primary">あなた</span>}
                   </p>
                   <p className="body-medium opacity-70">
-                    {entry.rank}位 ・ 合計 {entry.totalCups}杯
+                    {entry.rank}位{mode === "kinds" && ` ・ 合計 ${entry.totalCups}杯`}
                   </p>
                 </div>
                 <p className="shrink-0 text-right">
                   <span key={entry.score} className="animate-count-up headline-medium font-medium">
                     {entry.score}
                   </span>
-                  <span className="ml-1 label-medium">種類</span>
+                  <span className="ml-1 label-medium">{UNIT[mode]}</span>
                 </p>
                 <IconButton
                   icon={EllipsisVertical}

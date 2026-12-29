@@ -5,7 +5,7 @@ export type RankingEntry = {
   rank: number;
   /** その人が飲んだ種類（最初に入力された表記）。counted は「その人が一番乗り」なら true */
   kinds: { name: string; counted: boolean }[];
-  /** 一番乗りした種類の数（ランキングの点数） */
+  /** ランキングの点数。種類モードは一番乗りした種類の数、杯数モードは飲んだ杯数 */
   score: number;
   totalCups: number;
 };
@@ -44,8 +44,8 @@ export function buildRanking(drinks: Drink[]): RankingEntry[] {
     byPerson.set(d.nickname, person);
   }
 
-  const sorted = [...byPerson.entries()]
-    .map(([nickname, p]) => {
+  return rankByScore(
+    [...byPerson.entries()].map(([nickname, p]) => {
       const kinds = [...p.kinds.entries()].map(([key, name]) => ({
         name,
         counted: first.get(key)?.firstBy === nickname,
@@ -56,10 +56,22 @@ export function buildRanking(drinks: Drink[]): RankingEntry[] {
         score: kinds.filter((k) => k.counted).length,
         totalCups: p.totalCups,
       };
-    })
-    .sort((a, b) => b.score - a.score || a.nickname.localeCompare(b.nickname, "ja"));
+    }),
+  );
+}
 
-  // 同じ点数なら同順位（例: 1位, 1位, 3位）
+/** 杯数モードの個人ランキング。被りに関係なく、飲んだ杯数がそのまま点数になる */
+export function buildCupRanking(drinks: Drink[]): RankingEntry[] {
+  const cups = new Map<string, number>();
+  for (const d of drinks) cups.set(d.nickname, (cups.get(d.nickname) ?? 0) + 1);
+  return rankByScore(
+    [...cups.entries()].map(([nickname, n]) => ({ nickname, kinds: [], score: n, totalCups: n })),
+  );
+}
+
+/** 点数の高い順に並べて順位をつける。同じ点数なら同順位（例: 1位, 1位, 3位） */
+function rankByScore(entries: Omit<RankingEntry, "rank">[]): RankingEntry[] {
+  const sorted = [...entries].sort((a, b) => b.score - a.score || a.nickname.localeCompare(b.nickname, "ja"));
   return sorted.map((entry) => ({
     ...entry,
     rank: sorted.findIndex((e) => e.score === entry.score) + 1,
