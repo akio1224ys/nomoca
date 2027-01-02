@@ -6,7 +6,7 @@ import { updateGoal, type SessionMode } from "@/lib/store";
 import { Button, Dialog, IconButton, LinearProgress, SegmentedButtons, TextField } from "@/components/ui/m3";
 
 export const GOAL_PRESETS = [30, 50, 100];
-export const MAX_GOAL = 999;
+export const MAX_GOAL = 9999;
 
 /** 数える単位（種類モードは「種類」、杯数モードは「杯」） */
 export const UNIT: Record<SessionMode, string> = { kinds: "種類", cups: "杯" };
